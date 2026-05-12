@@ -1,0 +1,18 @@
+{
+  "name": "darden-map-simple",
+  "version": "1.0.0",
+  "description": "Darden Site Selector hosted on Railway behind HTTP Basic Auth",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "express-basic-auth": "^1.2.1"
+  }
+}

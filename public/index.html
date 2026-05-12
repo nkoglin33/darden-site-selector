@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Darden Site Selector</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto+Slab:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --teal: #0a7d6e;
+    --teal-dark: #075e53;
+    --orange: #e8743b;
+    --gold: #c9a227;
+    --navy: #1f3a5f;
+    --bg: #f4f1ec;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6c6c6c;
+    --border: #d9d2c5;
+    --good: #27ae60;
+    --warn: #f1c40f;
+    --bad:  #c0392b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: 'Roboto Slab', Georgia, serif; color: var(--text); background: var(--bg); }
+  h1, h2, h3, .h-font { font-family: 'Montserrat', sans-serif; font-weight: 700; letter-spacing: 0.02em; }
+
+  header.app-header {
+    background: var(--navy); color: white; padding: 12px 22px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  header.app-header h1 { margin: 0; font-size: 19px; color: white; }
+  header.app-header .sub { font-size: 11.5px; color: #d2d8e2; margin-top: 1px; }
+  header.app-header .actions { display: flex; gap: 8px; }
+
+  .tabs { display: flex; background: var(--card); border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab {
+    padding: 11px 20px; cursor: pointer; font-family: 'Montserrat', sans-serif;
+    font-weight: 600; font-size: 12.5px; color: var(--muted);
+    border-bottom: 3px solid transparent; transition: all 0.15s; white-space: nowrap;
+  }
+  .tab:hover { color: var(--teal); }
+  .tab.active { color: var(--navy); border-bottom-color: var(--orange); }
+
+  .view { display: none; }
+  .view.active { display: flex; }
+  #view-map { height: calc(100vh - 92px); }
+  .sidebar { width: 320px; background: var(--card); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px; }
+  #map { flex: 1; }
+
+  .sidebar h2 { margin: 0 0 8px; font-size: 13px; color: var(--navy); text-transform: uppercase; letter-spacing: 0.08em; }
+  .sidebar h3 { margin: 14px 0 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+  .sidebar input[type="text"], .sidebar select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 4px;
+    font-family: inherit; font-size: 13px; background: white;
+  }
+  .filter-group {
+    border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px;
+    background: #fafafa; max-height: 200px; overflow-y: auto;
+  }
+  .filter-group label { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 12.5px; cursor: pointer; }
+  .filter-group input[type="checkbox"] { margin: 0; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.25); flex: none; }
+  .square-swatch { display: inline-block; width: 11px; height: 11px; border: 1px solid rgba(0,0,0,0.3); flex: none; }
+  .filter-row { display: flex; gap: 6px; margin-top: 6px; }
+  .filter-row button {
+    flex: 1; padding: 4px; font-size: 11px; cursor: pointer; background: white;
+    border: 1px solid var(--border); border-radius: 3px;
+    font-family: 'Montserrat', sans-serif; color: var(--muted);
+  }
+  .filter-row button:hover { color: var(--navy); border-color: var(--navy); }
+
+  .stat-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12.5px; border-bottom: 1px dotted var(--border); }
+  .stat-row:last-child { border: none; }
+  .stat-row .lbl { color: var(--muted); }
+  .stat-row .val { font-weight: 600; color: var(--navy); }
+
+  .toggle-group { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  .toggle-group button {
+    flex: 1; padding: 6px 8px; background: white; border: none; cursor: pointer;
+    font-family: 'Montserrat', sans-serif; font-size: 11px; color: var(--muted);
+  }
+  .toggle-group button.active { background: var(--teal); color: white; }
+
+  .btn {
+    display: inline-block; padding: 7px 13px; border: none; border-radius: 4px;
+    font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 11.5px;
+    cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .btn-primary { background: var(--orange); color: white; }
+  .btn-primary:hover { background: #c75d28; }
+  .btn-secondary { background: var(--teal); color: white; }
+  .btn-secondary:hover { background: var(--teal-dark); }
+  .btn-ghost { background: white; color: var(--navy); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--navy); }
+  .btn-danger { background: #c0392b; color: white; }
+  .btn-sm { padding: 5px 10px; font-size: 10.5px; }
+
+  /* form/page cards */
+  #view-form, #view-table, #view-score, #view-markets, #view-reports { padding: 22px; flex-direction: column; }
+  .page-card {
+    background: var(--card); border-top: 4px solid var(--orange); border-radius: 4px;
+    padding: 22px 26px; max-width: 1100px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); width: 100%;
+  }
+  .page-card.narrow { max-width: 760px; }
+  .page-card h2 { margin: 0 0 4px; color: var(--navy); }
+  .page-card .gold-rule { height: 2px; background: var(--gold); margin: 10px 0 18px; }
+  .page-card .sub { color: var(--muted); font-size: 12.5px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-grid .third { grid-column: span 1; }
+  .form-field label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 4px; }
+  .form-field input, .form-field select, .form-field textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px;
+    font-family: inherit; font-size: 13px; background: white;
+  }
+  .form-field textarea { min-height: 70px; resize: vertical; }
+  .form-actions { margin-top: 18px; display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* tables */
+  .table-wrap { background: var(--card); border-top: 4px solid var(--orange); border-radius: 4px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.07); }
+  .table-actions { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  table.deals, table.scored, table.locs { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table th { text-align: left; padding: 8px; background: var(--navy); color: white; font-family: 'Montserrat', sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; position: sticky; top: 0; }
+  table td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  table tr:hover { background: #faf6ee; }
+
+  .stage-pill, .verdict-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10.5px;
+    font-family: 'Montserrat', sans-serif; font-weight: 600; color: white;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .verdict-go { background: var(--good); }
+  .verdict-maybe { background: var(--warn); color: #5b4a00; }
+  .verdict-pass { background: var(--bad); }
+
+  .row-actions button { padding: 3px 8px; font-size: 11px; margin-right: 4px; cursor: pointer; border-radius: 3px; border: 1px solid var(--border); background: white; }
+  .row-actions button:hover { border-color: var(--navy); }
+
+  .iw { font-family: 'Roboto Slab', Georgia, serif; max-width: 300px; }
+  .iw h3 { font-family: 'Montserrat', sans-serif; margin: 0 0 4px; color: var(--navy); font-size: 14px; }
+  .iw .iw-sub { color: var(--muted); font-size: 11.5px; margin-bottom: 6px; }
+  .iw .gold-rule { height: 1px; background: var(--gold); margin: 6px 0; }
+  .iw .iw-row { font-size: 12px; padding: 2px 0; }
+  .iw .iw-row .lbl { color: var(--muted); display: inline-block; min-width: 78px; }
+  .iw .iw-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .iw .iw-actions button { padding: 4px 9px; font-size: 11px; cursor: pointer; border-radius: 3px; border: 1px solid var(--border); background: white; }
+  .iw .iw-actions button.del { color: #c0392b; border-color: #e3b8b1; }
+
+  .empty { padding: 36px; text-align: center; color: var(--muted); font-style: italic; }
+
+  .setup-banner {
+    background: #fff3cd; border-bottom: 1px solid #f0e0a0; padding: 9px 22px;
+    font-size: 12.5px; color: #6b5500;
+  }
+  .setup-banner code { background: #fce9b6; padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+
+  /* scoring */
+  .score-grid { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+  @media (max-width: 1100px) { .score-grid { grid-template-columns: 1fr; } }
+  .score-section { background: #fafafa; border: 1px solid var(--border); border-radius: 4px; padding: 14px 16px; margin-bottom: 14px; }
+  .score-section h4 { margin: 0 0 4px; color: var(--navy); font-size: 13px; font-family: 'Montserrat', sans-serif; }
+  .score-section .weight { float: right; font-size: 11px; color: var(--muted); font-weight: normal; }
+  .score-section .desc { font-size: 11.5px; color: var(--muted); margin: 0 0 10px; }
+
+  .scorecard { background: var(--card); border: 2px solid var(--orange); border-radius: 4px; padding: 18px; position: sticky; top: 14px; }
+  .scorecard .total { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 56px; line-height: 1; color: var(--navy); text-align: center; }
+  .scorecard .of100 { text-align: center; color: var(--muted); font-size: 11px; margin-bottom: 12px; }
+  .scorecard .verdict { text-align: center; margin: 10px 0 14px; }
+  .scorecard .verdict .verdict-pill { font-size: 13px; padding: 4px 14px; }
+  .score-bar-row { display: grid; grid-template-columns: 110px 1fr 50px; gap: 8px; align-items: center; padding: 4px 0; font-size: 11.5px; }
+  .score-bar-row .lbl { color: var(--muted); font-size: 11px; }
+  .score-bar { background: #eee; height: 6px; border-radius: 3px; overflow: hidden; }
+  .score-bar .fill { background: var(--teal); height: 100%; }
+  .score-bar-row .val { text-align: right; font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 11px; }
+
+  .concept-pick {
+    margin-top: 12px; padding: 10px 12px; background: #f7f3ea; border-left: 3px solid var(--gold); border-radius: 3px;
+  }
+  .concept-pick .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-family: 'Montserrat', sans-serif; }
+  .concept-pick .pick { font-family: 'Montserrat', sans-serif; font-weight: 700; color: var(--navy); font-size: 16px; margin-top: 2px; }
+  .concept-pick .reason { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+  .weights-table { width: 100%; font-size: 12px; }
+  .weights-table td { padding: 4px 6px; }
+  .weights-table input { width: 60px; padding: 4px; text-align: right; }
+
+  .layer-toggle { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12.5px; }
+  .layer-toggle .count { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 4px; padding: 18px;
+    text-align: center; color: var(--muted); font-size: 12px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .upload-zone:hover { border-color: var(--teal); color: var(--teal); }
+
+  .info-callout { background: #eaf4f1; border-left: 3px solid var(--teal); padding: 10px 14px; margin: 10px 0; font-size: 12.5px; color: #1a4f47; border-radius: 0 3px 3px 0; }
+  .warn-callout { background: #fff3cd; border-left: 3px solid var(--gold); padding: 10px 14px; margin: 10px 0; font-size: 12.5px; color: #6b5500; border-radius: 0 3px 3px 0; }
+
+  /* reports */
+  .report-doc {
+    background: white; padding: 36px 48px; max-width: 850px; margin: 0 auto;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08); font-family: 'Roboto Slab', Georgia, serif; font-size: 12px;
+  }
+  .report-doc h1, .report-doc h2, .report-doc h3 { font-family: 'Montserrat', sans-serif; color: var(--navy); }
+  .report-doc h1 { font-size: 22px; margin: 0 0 4px; border-bottom: 3px solid var(--orange); padding-bottom: 8px; }
+  .report-doc h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--teal); margin: 18px 0 6px; }
+  .report-doc h3 { font-size: 12px; margin: 12px 0 4px; }
+  .report-doc .meta-row { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .report-doc table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin: 6px 0 12px; }
+  .report-doc table td { padding: 4px 6px; border-bottom: 1px solid #eee; }
+  .report-doc table td:first-child { color: var(--muted); width: 40%; }
+  .report-doc .verdict-banner {
+    text-align: center; padding: 14px; margin: 12px 0; border-radius: 4px;
+    font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 18px; color: white;
+  }
+  @media print {
+    header.app-header, .tabs, .table-actions, .report-toolbar { display: none !important; }
+    body { background: white; }
+    .report-doc { box-shadow: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1>Darden Site Selector</h1>
+    <div class="sub">Pipeline tracker · site scoring · concept matching</div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-ghost" onclick="exportXlsx()">Export Deals</button>
+    <label class="btn btn-ghost" style="cursor:pointer;">Import Deals
+      <input type="file" accept=".xlsx,.xls" onchange="importXlsx(event)" style="display:none" />
+    </label>
+  </div>
+</header>
+
+<div id="setup-banner" class="setup-banner" style="display:none;">
+  <strong>Setup needed:</strong> Open <code>index.html</code> and replace <code>YOUR_GOOGLE_MAPS_API_KEY</code> with a real key (Maps JavaScript + Geocoding APIs enabled). See README.md for the 5-min setup.
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchView('map', this)">Map</div>
+  <div class="tab" onclick="switchView('score', this)">Score Site</div>
+  <div class="tab" onclick="switchView('markets', this)">Markets &amp; Layers</div>
+  <div class="tab" onclick="switchView('form', this)">New Deal</div>
+  <div class="tab" onclick="switchView('table', this)">All Deals</div>
+  <div class="tab" onclick="switchView('reports', this)">Reports</div>
+</div>
+
+<!-- ============ MAP VIEW ============ -->
+<div id="view-map" class="view active">
+  <aside class="sidebar">
+    <h2>Filters</h2>
+    <input type="text" id="search-box" placeholder="Search address, city, notes..." oninput="applyFilters()" />
+
+    <h3>Layers</h3>
+    <div id="layer-toggles"></div>
+
+    <h3>Color deals by</h3>
+    <div class="toggle-group">
+      <button id="color-brand-btn" class="active" onclick="setColorMode('brand')">Brand</button>
+      <button id="color-stage-btn" onclick="setColorMode('stage')">Stage</button>
+    </div>
+
+    <h3>Brand</h3>
+    <div id="filter-brand" class="filter-group"></div>
+    <div class="filter-row">
+      <button onclick="setAllChecks('filter-brand', true)">All</button>
+      <button onclick="setAllChecks('filter-brand', false)">None</button>
+    </div>
+
+    <h3>Stage</h3>
+    <div id="filter-stage" class="filter-group"></div>
+    <div class="filter-row">
+      <button onclick="setAllChecks('filter-stage', true)">All</button>
+      <button onclick="setAllChecks('filter-stage', false)">None</button>
+    </div>
+
+    <h3>State</h3>
+    <div id="filter-state" class="filter-group"></div>
+    <div class="filter-row">
+      <button onclick="setAllChecks('filter-state', true)">All</button>
+      <button onclick="setAllChecks('filter-state', false)">None</button>
+    </div>
+
+    <h3>Summary</h3>
+    <div id="summary"></div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<!-- ============ SCORE SITE ============ -->
+<div id="view-score" class="view">
+  <div class="page-card">
+    <h2>Score a Site</h2>
+    <div class="sub">Enter what you know about a candidate site. The scorecard updates live. Save it when you're done — it goes on the map and into Reports.</div>
+    <div class="gold-rule"></div>
+
+    <div class="info-callout">
+      <strong>Scoring model:</strong> Demographics 25% · Traffic &amp; Access 20% · Co-tenancy &amp; Node 20% · Competition 15% · Site Quality 15% · Execution 5%. Weights are adjustable per concept in <em>Markets &amp; Layers → Concept Weights</em>.
+    </div>
+
+    <div class="score-grid">
+      <div>
+        <div class="score-section">
+          <h4>Site basics <span class="weight">required</span></h4>
+          <div class="form-grid">
+            <div class="form-field full">
+              <label>Site Name / Label</label>
+              <input type="text" id="s-name" placeholder="e.g., Town Center Pad B" />
+            </div>
+            <div class="form-field full">
+              <label>Street Address</label>
+              <input type="text" id="s-address" placeholder="1234 Main St" />
+            </div>
+            <div class="form-field">
+              <label>City</label>
+              <input type="text" id="s-city" />
+            </div>
+            <div class="form-field">
+              <label>State</label>
+              <input type="text" id="s-state" maxlength="2" style="text-transform:uppercase" />
+            </div>
+            <div class="form-field">
+              <label>Concept under consideration</label>
+              <select id="s-concept" onchange="onConceptChange()"></select>
+            </div>
+            <div class="form-field">
+              <label>Site Type</label>
+              <select id="s-sitetype">
+                <option value="">—</option>
+                <option>Ground Lease</option>
+                <option>Freestanding (build-to-suit)</option>
+                <option>Endcap</option>
+                <option>Inline</option>
+                <option>Pad / Outparcel</option>
+                <option>2nd-Generation</option>
+                <option>Conversion</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Demographics — 3-mile / 5-mile <span class="weight">25%</span></h4>
+          <p class="desc">Population, income, daytime population, and growth in the trade area. Pull from ESRI / Census / Placer / wherever your team gets demos.</p>
+          <div class="form-grid">
+            <div class="form-field"><label>Pop. 3-mile</label><input type="number" id="d-pop3" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Pop. 5-mile</label><input type="number" id="d-pop5" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Median HHI 3-mile ($)</label><input type="number" id="d-hhi3" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Median HHI 5-mile ($)</label><input type="number" id="d-hhi5" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Daytime Pop. 3-mile</label><input type="number" id="d-day3" oninput="updateScore()" /></div>
+            <div class="form-field"><label>5-yr Pop. Growth (%)</label><input type="number" id="d-growth" step="0.1" oninput="updateScore()" /></div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Traffic &amp; Accessibility <span class="weight">20%</span></h4>
+          <p class="desc">AADT counts on adjacent roads, signal access, ingress/egress quality, visibility from primary road.</p>
+          <div class="form-grid">
+            <div class="form-field"><label>Front-Road AADT</label><input type="number" id="t-aadt1" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Side-Road AADT</label><input type="number" id="t-aadt2" oninput="updateScore()" /></div>
+            <div class="form-field">
+              <label>Visibility</label>
+              <select id="t-vis" onchange="updateScore()">
+                <option value="">—</option><option value="3">Excellent</option><option value="2">Good</option><option value="1">Fair</option><option value="0">Poor</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Ingress / Egress</label>
+              <select id="t-ing" onchange="updateScore()">
+                <option value="">—</option><option value="3">Signalized + multi-point</option><option value="2">Signalized, single point</option><option value="1">Right-in/right-out only</option><option value="0">Constrained / poor</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <label>Notes (interstate proximity, drive time from major arterials, etc.)</label>
+              <input type="text" id="t-notes" />
+            </div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Co-tenancy &amp; Node Strength <span class="weight">20%</span></h4>
+          <p class="desc">Strength of the surrounding retail node and quality of co-tenants.</p>
+          <div class="form-grid">
+            <div class="form-field full">
+              <label>Node type</label>
+              <select id="c-node" onchange="updateScore()">
+                <option value="">—</option>
+                <option value="lifestyle">Lifestyle / open-air center</option>
+                <option value="regional_mall">Regional mall</option>
+                <option value="power">Power center</option>
+                <option value="grocery">Grocery-anchored</option>
+                <option value="mixed">Mixed-use / town center</option>
+                <option value="entertainment">Entertainment / dining cluster</option>
+                <option value="suburban_retail">Suburban retail strip</option>
+                <option value="standalone">Standalone / no real node</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <label>Anchors / strong co-tenants present (check all)</label>
+              <div id="c-anchors" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; padding:6px; background:white; border:1px solid var(--border); border-radius:4px;">
+                <!-- populated in JS -->
+              </div>
+            </div>
+            <div class="form-field full">
+              <label>Other notable nearby uses (hospitals, hotels, offices, university, tourism)</label>
+              <input type="text" id="c-other" oninput="updateScore()" />
+            </div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Competition <span class="weight">15%</span></h4>
+          <p class="desc">Direct + indirect competing concepts within trade area, and existing Darden cannibalization risk.</p>
+          <div class="form-grid">
+            <div class="form-field"><label>Direct competitors w/in 3 mi</label><input type="number" id="x-direct" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Indirect competitors w/in 3 mi</label><input type="number" id="x-indirect" oninput="updateScore()" /></div>
+            <div class="form-field">
+              <label>Nearest existing Darden (miles)</label>
+              <input type="number" id="x-dist-darden" step="0.1" oninput="updateScore()" />
+            </div>
+            <div class="form-field">
+              <label>Underserved category in market?</label>
+              <select id="x-underserved" onchange="updateScore()">
+                <option value="">—</option><option value="2">Yes — clear gap</option><option value="1">Some gap</option><option value="0">No, well served</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Site Quality <span class="weight">15%</span></h4>
+          <p class="desc">Physical site characteristics — parcel, parking, signage, frontage.</p>
+          <div class="form-grid">
+            <div class="form-field"><label>Parcel size (acres)</label><input type="number" id="q-acres" step="0.1" oninput="updateScore()" /></div>
+            <div class="form-field"><label>Parking spaces</label><input type="number" id="q-parking" oninput="updateScore()" /></div>
+            <div class="form-field">
+              <label>Signage</label>
+              <select id="q-sign" onchange="updateScore()">
+                <option value="">—</option><option value="3">Pylon + monument</option><option value="2">Monument or building</option><option value="1">Limited / shared</option><option value="0">Minimal / restricted</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Frontage</label>
+              <select id="q-front" onchange="updateScore()">
+                <option value="">—</option><option value="3">Excellent / hard corner</option><option value="2">Good</option><option value="1">Fair</option><option value="0">Poor / interior</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h4>Execution Feasibility <span class="weight">5%</span></h4>
+          <div class="form-grid">
+            <div class="form-field">
+              <label>Entitlement risk</label>
+              <select id="e-entitle" onchange="updateScore()">
+                <option value="">—</option><option value="3">By-right / approved</option><option value="2">Likely smooth</option><option value="1">Some risk</option><option value="0">Significant risk</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Timeline to open</label>
+              <select id="e-timeline" onchange="updateScore()">
+                <option value="">—</option><option value="3">&lt; 12 mo (2nd-gen)</option><option value="2">12–18 mo</option><option value="1">18–24 mo</option><option value="0">24+ mo</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <label>Notes (LL, broker, sticking points, next step)</label>
+              <textarea id="e-notes"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-ghost" onclick="resetScore()">Reset</button>
+          <button class="btn btn-primary" onclick="saveScoredSite()">Save Site &amp; Add to Map</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="scorecard">
+          <div class="lbl" style="font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; text-align:center;">Composite Score</div>
+          <div class="total" id="sc-total">—</div>
+          <div class="of100">out of 100</div>
+          <div class="verdict" id="sc-verdict"></div>
+          <div id="sc-bars"></div>
+          <div class="concept-pick" id="sc-concept" style="display:none;"></div>
+          <div style="margin-top:14px; padding-top:10px; border-top:1px dotted var(--border);">
+            <div class="lbl" style="font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em;">Sales potential (rule-based estimate)</div>
+            <div id="sc-sales" style="font-family:'Montserrat',sans-serif; font-weight:700; color:var(--navy); font-size:18px; margin-top:3px;">—</div>
+            <div style="font-size:10.5px; color:var(--muted); margin-top:3px;">Rough range from demographics + concept benchmarks. Not a forecast — replace with Placer / internal model when available.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MARKETS & LAYERS ============ -->
+<div id="view-markets" class="view">
+  <div class="page-card">
+    <h2>Markets &amp; Layers</h2>
+    <div class="sub">Upload reference data (existing Darden locations, competitor locations, candidate sites) and tune the scoring model.</div>
+    <div class="gold-rule"></div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+      <div>
+        <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:0 0 8px;">Existing Darden Locations</h3>
+        <div class="info-callout">
+          <strong>Auto-loaded baseline:</strong> <span id="darden-auto-count">0</span> locations from <code>darden_locations.json</code> (sourced from OpenStreetMap, ~90% coverage). Re-run <code>fetch_darden_locations.py</code> in this folder to refresh.<br><br>
+          To overlay your internal master list, upload CSV/XLSX with columns: <code>Brand, Address, City, State</code> (Lat/Lng optional).
+        </div>
+        <label class="upload-zone" style="display:block;">
+          Drop or click to upload your Darden locations CSV/XLSX
+          <input type="file" accept=".csv,.xlsx,.xls" onchange="importLocations(event,'darden')" style="display:none" />
+        </label>
+        <div style="margin-top:8px; font-size:12px;">
+          Uploaded overlay: <strong id="darden-count">0</strong> locations
+          <button class="btn btn-ghost btn-sm" style="margin-left:8px;" onclick="clearLocations('darden')">Clear overlay</button>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:0 0 8px;">Competitor Locations</h3>
+        <div class="info-callout">
+          CSV/XLSX columns: <code>Brand, Address, City, State</code> (Lat/Lng optional). Default competitor brands tracked: Texas Roadhouse, Outback, Chili's, Applebee's, BJ's, Cheesecake Factory, Cooper's Hawk, Maggiano's, P.F. Chang's, Fleming's, Ocean Prime, Del Frisco's. Any brand name works.
+        </div>
+        <label class="upload-zone" style="display:block;">
+          Drop or click to upload competitor CSV/XLSX
+          <input type="file" accept=".csv,.xlsx,.xls" onchange="importLocations(event,'comp')" style="display:none" />
+        </label>
+        <div style="margin-top:8px; font-size:12px;">
+          Loaded: <strong id="comp-count">0</strong> locations
+          <button class="btn btn-ghost btn-sm" style="margin-left:8px;" onclick="clearLocations('comp')">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="gold-rule" style="margin-top:24px;"></div>
+    <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:0 0 8px;">Concept Weights</h3>
+    <p class="sub">Adjust how much each scoring category matters for each concept. Defaults: Demographics 25 · Traffic 20 · Co-tenancy 20 · Competition 15 · Site Quality 15 · Execution 5. Total must equal 100.</p>
+    <div id="weights-host"></div>
+    <div style="margin-top:10px;">
+      <button class="btn btn-secondary btn-sm" onclick="resetWeights()">Reset to defaults</button>
+      <button class="btn btn-primary btn-sm" onclick="saveWeights()">Save weights</button>
+      <span id="weights-msg" style="font-size:12px; color:var(--muted); margin-left:10px;"></span>
+    </div>
+
+    <div class="gold-rule" style="margin-top:24px;"></div>
+    <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:0 0 8px;">Concept Fit Rules (read-only)</h3>
+    <p class="sub">Transparent rules used to recommend a concept. Edit in code at the top of <code>index.html</code> if you want to tune them.</p>
+    <div id="rules-host" style="font-size:12px;"></div>
+  </div>
+</div>
+
+<!-- ============ NEW DEAL FORM ============ -->
+<div id="view-form" class="view">
+  <div class="page-card narrow">
+    <h2 id="form-title">New Deal</h2>
+    <div class="sub">Use this for active pipeline deals (LOI / lease / construction / open). For untracked candidate sites you're still evaluating, use <strong>Score Site</strong> instead.</div>
+    <div class="gold-rule"></div>
+    <form id="deal-form" onsubmit="saveDeal(event)">
+      <input type="hidden" id="f-id" />
+      <div class="form-grid">
+        <div class="form-field"><label>Brand *</label><select id="f-brand" required></select></div>
+        <div class="form-field"><label>Stage *</label><select id="f-stage" required></select></div>
+        <div class="form-field full"><label>Street Address *</label><input type="text" id="f-address" required /></div>
+        <div class="form-field"><label>City *</label><input type="text" id="f-city" required /></div>
+        <div class="form-field"><label>State *</label><input type="text" id="f-state" maxlength="2" required style="text-transform:uppercase" /></div>
+        <div class="form-field">
+          <label>Site Type</label>
+          <select id="f-sitetype">
+            <option value="">—</option>
+            <option>Ground Lease</option><option>Freestanding (build-to-suit)</option>
+            <option>Endcap</option><option>Inline</option>
+            <option>Pad / Outparcel</option><option>2nd-Generation</option><option>Conversion</option>
+          </select>
+        </div>
+        <div class="form-field"><label>GLA (sq ft)</label><input type="number" id="f-gla" min="0" step="100" /></div>
+        <div class="form-field"><label>Rent ($ / sf / yr)</label><input type="number" id="f-rent" min="0" step="0.25" /></div>
+        <div class="form-field"><label>Target Open Date</label><input type="date" id="f-opendate" /></div>
+        <div class="form-field full"><label>Notes</label><textarea id="f-notes"></textarea></div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" onclick="resetForm()">Reset</button>
+        <button type="submit" class="btn btn-primary">Save Deal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ ALL DEALS TABLE ============ -->
+<div id="view-table" class="view">
+  <div class="table-wrap" style="width:100%;">
+    <div class="table-actions">
+      <button class="btn btn-secondary" onclick="switchView('form', document.querySelectorAll('.tab')[3])">+ New Deal</button>
+      <button class="btn btn-ghost" onclick="exportXlsx()">Export XLSX</button>
+      <button class="btn btn-danger" onclick="clearAllDeals()">Clear All</button>
+    </div>
+    <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:18px 0 8px;">Pipeline Deals</h3>
+    <div id="table-host"></div>
+    <h3 style="font-family:'Montserrat',sans-serif; color:var(--navy); margin:24px 0 8px;">Scored Sites</h3>
+    <div id="scored-host"></div>
+  </div>
+</div>
+
+<!-- ============ REPORTS ============ -->
+<div id="view-reports" class="view">
+  <div class="page-card">
+    <div class="report-toolbar" style="display:flex; gap:8px; margin-bottom:14px; align-items:center;">
+      <h2 style="margin:0; flex:1;">Reports</h2>
+      <select id="report-pick" onchange="renderReport()" style="padding:8px; border-radius:4px; border:1px solid var(--border); min-width:280px;"></select>
+      <button class="btn btn-ghost" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn btn-secondary" onclick="exportReportDocx()">Download as DOCX</button>
+    </div>
+    <div class="gold-rule"></div>
+    <div id="report-host"></div>
+  </div>
+</div>
+
+<script>
+/* ===========================================================
+   DARDEN BRANDS, COMPETITORS, STAGES, COLORS, RULES
+   =========================================================== */
+const BRANDS = [
+  { name: "Olive Garden",              color: "#5C8001", tier: "casual",         avgPSF: 600, avgGLA: 7500, premium: false },
+  { name: "LongHorn Steakhouse",       color: "#8B4513", tier: "casual",         avgPSF: 700, avgGLA: 6300, premium: false },
+  { name: "Cheddar's Scratch Kitchen", color: "#C9A227", tier: "casual_value",   avgPSF: 480, avgGLA: 8000, premium: false },
+  { name: "Yard House",                color: "#1A1A1A", tier: "polished_casual",avgPSF: 900, avgGLA: 10000,premium: false },
+  { name: "The Capital Grille",        color: "#722F37", tier: "fine",           avgPSF: 1500,avgGLA: 9500, premium: true  },
+  { name: "Ruth's Chris Steak House",  color: "#B22222", tier: "fine",           avgPSF: 1300,avgGLA: 8500, premium: true  },
+  { name: "Eddie V's",                 color: "#1F3A5F", tier: "fine",           avgPSF: 1400,avgGLA: 9000, premium: true  },
+  { name: "Bahama Breeze",             color: "#00A99D", tier: "polished_casual",avgPSF: 700, avgGLA: 8500, premium: false },
+  { name: "Seasons 52",                color: "#6B8E23", tier: "polished_casual",avgPSF: 800, avgGLA: 8000, premium: false },
+];
+const BRAND_COLOR = Object.fromEntries(BRANDS.map(b => [b.name, b.color]));
+
+const STAGES = [
+  { name: "Prospect", color: "#9e9e9e" },
+  { name: "LOI",      color: "#f1c40f" },
+  { name: "Lease",    color: "#e67e22" },
+  { name: "Approved", color: "#3498db" },
+  { name: "Open",     color: "#27ae60" },
+  { name: "Dead",     color: "#1a1a1a" },
+];
+const STAGE_COLOR = Object.fromEntries(STAGES.map(s => [s.name, s.color]));
+
+const COMPETITORS = [
+  "Texas Roadhouse","Outback Steakhouse","Chili's","Applebee's","BJ's Restaurant",
+  "The Cheesecake Factory","Cooper's Hawk","Maggiano's","P.F. Chang's",
+  "Fleming's","Ocean Prime","Del Frisco's","Morton's","Fogo de Chão",
+  "Carrabba's","Bonefish Grill","Red Lobster","TGI Fridays","Brio Italian Grille",
+  "Bravo Italian","Mastro's","Eddie Merlot's","Ruth's Chris" // listed for reference
+];
+
+const ANCHOR_OPTIONS = [
+  "Target","Walmart","Costco","Whole Foods","Publix","Kroger","H-E-B","Wegmans","Trader Joe's",
+  "Apple Store","Nordstrom","Macy's","TJ Maxx / Marshalls","HomeGoods","Best Buy","Dick's",
+  "Movie Theater","Hotel(s)","Office Park","Hospital","University","Convention Center"
+];
+
+/* ---- Concept-fit rules (transparent) ----
+   Each rule scores a (market context) → concept fit. We pick the highest-scoring concept.
+   Tunable from MARKETS tab "Concept Weights" (those affect site scoring weights, not concept fit).
+*/
+const CONCEPT_RULES = {
+  "The Capital Grille": {
+    minHHI: 110000, minDayPop: 30000, prefersNodes: ["mixed","entertainment","lifestyle","regional_mall"],
+    likes: ["Apple Store","Nordstrom","Hotel(s)","Office Park","Convention Center"],
+    note: "Polished fine dining. Wants high-income trade area, strong daytime/business mix, premium retail or CBD/hotel district."
+  },
+  "Eddie V's": {
+    minHHI: 100000, minDayPop: 25000, prefersNodes: ["mixed","entertainment","lifestyle"],
+    likes: ["Apple Store","Hotel(s)","Office Park","Movie Theater","Convention Center"],
+    note: "Upscale seafood + steakhouse with live jazz. Similar to Capital Grille but with entertainment co-tenancy preference."
+  },
+  "Ruth's Chris Steak House": {
+    minHHI: 95000, minDayPop: 20000, prefersNodes: ["mixed","lifestyle","entertainment","regional_mall"],
+    likes: ["Hotel(s)","Office Park","Apple Store","Nordstrom"],
+    note: "Fine dining steakhouse. Affluent trade area, often near hotels, malls, or high-end retail."
+  },
+  "Yard House": {
+    minHHI: 75000, minDayPop: 25000, prefersNodes: ["entertainment","mixed","regional_mall","lifestyle"],
+    likes: ["Movie Theater","Hotel(s)","University","Apple Store"],
+    note: "Sports bar + dining, broad demos. Wants nightlife/entertainment co-tenancy, foot traffic, late-night feel."
+  },
+  "Seasons 52": {
+    minHHI: 95000, minDayPop: 15000, prefersNodes: ["lifestyle","mixed","regional_mall"],
+    likes: ["Whole Foods","Nordstrom","Apple Store","Office Park"],
+    note: "Polished casual, health-leaning, slightly older affluent. Lifestyle centers and upscale grocery proximity."
+  },
+  "Bahama Breeze": {
+    minHHI: 70000, minDayPop: 12000, prefersNodes: ["entertainment","lifestyle","mixed","regional_mall"],
+    likes: ["Movie Theater","Hotel(s)","Convention Center"],
+    note: "Tropical-themed casual. Strong for tourism markets, entertainment districts, weekend traffic."
+  },
+  "Olive Garden": {
+    minHHI: 55000, minDayPop: 8000, prefersNodes: ["power","grocery","suburban_retail","lifestyle","regional_mall"],
+    likes: ["Walmart","Target","Movie Theater","Hospital"],
+    note: "Mass-market casual Italian. Suburbs, families, broad demos. Workhorse of the portfolio."
+  },
+  "LongHorn Steakhouse": {
+    minHHI: 65000, minDayPop: 8000, prefersNodes: ["power","suburban_retail","grocery","lifestyle"],
+    likes: ["Target","Walmart","Costco","Movie Theater"],
+    note: "Casual steakhouse, value-oriented. Suburban retail, often near power centers and big-box anchors."
+  },
+  "Cheddar's Scratch Kitchen": {
+    minHHI: 45000, minDayPop: 6000, prefersNodes: ["power","suburban_retail","grocery"],
+    likes: ["Walmart","Target","TJ Maxx / Marshalls"],
+    note: "Casual value. Lower-income flexibility, scratch-made positioning, smaller markets work well."
+  },
+};
+
+const US_STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"];
+
+/* ---- Default scoring weights (must sum to 100) ---- */
+const DEFAULT_WEIGHTS = { demo: 25, traffic: 20, cotenancy: 20, competition: 15, quality: 15, execution: 5 };
+
+/* ---- Layer config ---- */
+const LAYERS = [
+  { key: "deals",     label: "My Deals",          defaultOn: true,  swatch: "circle", color: "var(--orange)" },
+  { key: "scored",    label: "Scored Sites",      defaultOn: true,  swatch: "circle", color: "var(--teal)" },
+  { key: "darden",    label: "Existing Darden",   defaultOn: true,  swatch: "circle", color: "#B22222" },
+  { key: "comp",      label: "Competitors",       defaultOn: false, swatch: "square", color: "#666" },
+  { key: "rings",     label: "Trade-area rings",  defaultOn: true,  swatch: "circle", color: "transparent" },
+];
+
+/* ===========================================================
+   STATE
+   =========================================================== */
+let deals          = JSON.parse(localStorage.getItem("darden_deals")          || "[]");
+let scoredSites    = JSON.parse(localStorage.getItem("darden_scored_sites")   || "[]");
+let dardenLocs     = JSON.parse(localStorage.getItem("darden_locations")      || "[]");
+let dardenLocsAuto = []; // baseline dataset auto-loaded from darden_locations.json (in-memory only)
+let compLocs       = JSON.parse(localStorage.getItem("darden_competitors")    || "[]");
+let conceptWeights = JSON.parse(localStorage.getItem("darden_concept_weights")|| "null") || buildDefaultWeights();
+let layerVis       = JSON.parse(localStorage.getItem("darden_layer_vis")      || "null") || Object.fromEntries(LAYERS.map(l=>[l.key,l.defaultOn]));
+
+let map = null, geocoder = null, infoWindow = null;
+let dealMarkers = [], scoredMarkers = [], dardenMarkers = [], compMarkers = [], ringShapes = [];
+let colorMode = "brand";
+let currentScoredSiteId = null; // for ring display
+
+function buildDefaultWeights() {
+  const w = {};
+  BRANDS.forEach(b => w[b.name] = { ...DEFAULT_WEIGHTS });
+  return w;
+}
+
+function saveDeals()       { localStorage.setItem("darden_deals", JSON.stringify(deals)); }
+function saveScored()      { localStorage.setItem("darden_scored_sites", JSON.stringify(scoredSites)); }
+function saveDarden()      { localStorage.setItem("darden_locations", JSON.stringify(dardenLocs)); }
+function saveComp()        { localStorage.setItem("darden_competitors", JSON.stringify(compLocs)); }
+function saveWeightsLS()   { localStorage.setItem("darden_concept_weights", JSON.stringify(conceptWeights)); }
+function saveLayerVis()    { localStorage.setItem("darden_layer_vis", JSON.stringify(layerVis)); }
+
+/* ===========================================================
+   FILTERS UI
+   =========================================================== */
+function buildFilters() {
+  document.getElementById("filter-brand").innerHTML = BRANDS.map(b => `
+    <label><input type="checkbox" value="${b.name}" checked onchange="applyFilters()" />
+      <span class="swatch" style="background:${b.color}"></span>${b.name}</label>`).join("");
+  document.getElementById("filter-stage").innerHTML = STAGES.map(s => `
+    <label><input type="checkbox" value="${s.name}" checked onchange="applyFilters()" />
+      <span class="swatch" style="background:${s.color}"></span>${s.name}</label>`).join("");
+  rebuildStateFilter();
+  buildLayerToggles();
+}
+
+function rebuildStateFilter() {
+  const states = Array.from(new Set([...deals, ...scoredSites].map(d => (d.state || "").toUpperCase()).filter(Boolean))).sort();
+  const host = document.getElementById("filter-state");
+  if (!states.length) { host.innerHTML = '<div style="color:#999;font-size:12px;font-style:italic;">No deals yet</div>'; return; }
+  host.innerHTML = states.map(s => `<label><input type="checkbox" value="${s}" checked onchange="applyFilters()" /> ${s}</label>`).join("");
+}
+
+function buildLayerToggles() {
+  const host = document.getElementById("layer-toggles");
+  host.innerHTML = LAYERS.map(l => {
+    const sw = l.swatch === "square" ? `<span class="square-swatch" style="background:${l.color}"></span>` : `<span class="swatch" style="background:${l.color}"></span>`;
+    const id = `lyr-${l.key}`;
+    return `<div class="layer-toggle">
+      <input type="checkbox" id="${id}" ${layerVis[l.key]?"checked":""} onchange="toggleLayer('${l.key}', this.checked)" />
+      ${sw}
+      <label for="${id}" style="cursor:pointer;">${l.label}</label>
+      <span class="count" id="cnt-${l.key}"></span>
+    </div>`;
+  }).join("");
+  updateLayerCounts();
+}
+
+function updateLayerCounts() {
+  const safe = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n != null ? n : ""; };
+  safe("cnt-deals", deals.length);
+  safe("cnt-scored", scoredSites.length);
+  const dardenTotal = dardenLocsAuto.length + dardenLocs.length;
+  safe("cnt-darden", dardenTotal.toLocaleString());
+  safe("cnt-comp", compLocs.length);
+  const dCountEl = document.getElementById("darden-count");
+  if (dCountEl) {
+    dCountEl.textContent = dardenLocs.length;
+    const autoEl = document.getElementById("darden-auto-count");
+    if (autoEl) autoEl.textContent = dardenLocsAuto.length.toLocaleString();
+  }
+  const compEl = document.getElementById("comp-count");
+  if (compEl) compEl.textContent = compLocs.length;
+}
+
+function toggleLayer(key, on) {
+  layerVis[key] = on;
+  saveLayerVis();
+  applyFilters();
+}
+
+function setAllChecks(hostId, val) {
+  document.querySelectorAll(`#${hostId} input[type=checkbox]`).forEach(cb => cb.checked = val);
+  applyFilters();
+}
+function getChecked(hostId) {
+  return Array.from(document.querySelectorAll(`#${hostId} input[type=checkbox]:checked`)).map(cb => cb.value);
+}
+
+/* ===========================================================
+   MAP
+   =========================================================== */
+function initMap() {
+  map = new google.maps.Map(document.getElementById("map"), {
+    center: { lat: 39.5, lng: -98.5 }, zoom: 4, mapTypeId: "hybrid",
+    streetViewControl: false, fullscreenControl: true, mapTypeControl: true,
+  });
+  geocoder = new google.maps.Geocoder();
+  infoWindow = new google.maps.InfoWindow();
+  buildFilters();
+  applyFilters();
+  renderTable();
+  renderScoredTable();
+  renderReportPicker();
+  loadAutoDardenLocations();
+}
+
+async function loadAutoDardenLocations() {
+  try {
+    const resp = await fetch("darden_locations.json", { cache: "no-cache" });
+    if (!resp.ok) { console.log("No darden_locations.json found — skipping auto-load."); return; }
+    const data = await resp.json();
+    dardenLocsAuto = (data.locations || []).map(l => ({ ...l, autoLoaded: true }));
+    console.log(`Auto-loaded ${dardenLocsAuto.length} Darden locations (generated ${data.generatedAt}).`);
+    updateLayerCounts();
+    applyFilters();
+  } catch (err) {
+    console.warn("Could not auto-load darden_locations.json:", err.message);
+  }
+}
+
+function makeIcon(color, scale=9) {
+  return { path: google.maps.SymbolPath.CIRCLE, fillColor: color, fillOpacity: 0.95,
+           strokeColor: "#ffffff", strokeWeight: 2, scale };
+}
+function makeSquareIcon(color, scale=8) {
+  return { path: "M -1,-1 1,-1 1,1 -1,1 z", fillColor: color, fillOpacity: 0.85,
+           strokeColor: "#ffffff", strokeWeight: 1.5, scale };
+}
+
+function clearLayer(arr) { arr.forEach(m => m.setMap(null)); arr.length = 0; }
+function clearRings()    { ringShapes.forEach(r => r.setMap(null)); ringShapes.length = 0; }
+
+function applyFilters() {
+  if (!map) return;
+  clearLayer(dealMarkers); clearLayer(scoredMarkers); clearLayer(dardenMarkers); clearLayer(compMarkers);
+  clearRings();
+
+  const brands = new Set(getChecked("filter-brand"));
+  const stages = new Set(getChecked("filter-stage"));
+  const states = new Set(getChecked("filter-state"));
+  const q = (document.getElementById("search-box").value || "").trim().toLowerCase();
+
+  const matchesText = (d, ...fields) => !q || fields.join(" ").toLowerCase().includes(q);
+
+  // Deals
+  if (layerVis.deals) {
+    deals.filter(d => brands.has(d.brand) && stages.has(d.stage)
+      && (!states.size || states.has((d.state||"").toUpperCase()))
+      && d.lat && d.lng
+      && matchesText(d, d.brand, d.address, d.city, d.state, d.notes||""))
+      .forEach(d => {
+        const color = colorMode === "brand" ? (BRAND_COLOR[d.brand] || "#888") : (STAGE_COLOR[d.stage] || "#888");
+        const m = new google.maps.Marker({ position: {lat:d.lat,lng:d.lng}, map, icon: makeIcon(color),
+          title: `${d.brand} — ${d.city}, ${d.state}` });
+        m.addListener("click", () => openDealInfo(d, m));
+        dealMarkers.push(m);
+      });
+  }
+
+  // Scored sites — diamond outline so they read different from deals
+  if (layerVis.scored) {
+    scoredSites.filter(s => (!states.size || states.has((s.state||"").toUpperCase()))
+      && s.lat && s.lng
+      && matchesText(s, s.name||"", s.address||"", s.city||"", s.state||""))
+      .forEach(s => {
+        const color = verdictColor(s.verdict);
+        const m = new google.maps.Marker({ position: {lat:s.lat,lng:s.lng}, map,
+          icon: { path: "M 0,-12 12,0 0,12 -12,0 z", fillColor: color, fillOpacity: 0.85,
+                  strokeColor: "#fff", strokeWeight: 2, scale: 1 },
+          title: `${s.name||"Scored Site"} — ${s.score}` });
+        m.addListener("click", () => openScoredInfo(s, m));
+        scoredMarkers.push(m);
+      });
+  }
+
+  // Darden locations (auto-loaded baseline + user-uploaded overlay)
+  if (layerVis.darden) {
+    const allDarden = [...dardenLocsAuto, ...dardenLocs];
+    allDarden.filter(d => d.lat && d.lng).forEach(d => {
+      const color = BRAND_COLOR[d.brand] || "#B22222";
+      const m = new google.maps.Marker({ position: {lat:d.lat,lng:d.lng}, map,
+        icon: makeIcon(color, 5), title: `${d.brand} — ${d.address||""} ${d.city||""} ${d.state||""}` });
+      m.addListener("click", () => openLocInfo(d, m, d.autoLoaded ? "Existing Darden (OSM)" : "Existing Darden"));
+      dardenMarkers.push(m);
+    });
+  }
+
+  // Competitors
+  if (layerVis.comp) {
+    compLocs.filter(c => c.lat && c.lng).forEach(c => {
+      const m = new google.maps.Marker({ position: {lat:c.lat,lng:c.lng}, map,
+        icon: makeSquareIcon("#666", 6), title: `${c.brand} — ${c.address||""}` });
+      m.addListener("click", () => openLocInfo(c, m, "Competitor"));
+      compMarkers.push(m);
+    });
+  }
+
+  // Rings on selected scored site
+  if (layerVis.rings && currentScoredSiteId) {
+    const site = scoredSites.find(s => s.id === currentScoredSiteId);
+    if (site && site.lat && site.lng) drawRings(site.lat, site.lng);
+  }
+
+  renderSummary();
+  updateLayerCounts();
+}
+
+function drawRings(lat, lng) {
+  clearRings();
+  [{r: 3 * 1609.34, color: "#0a7d6e"}, {r: 5 * 1609.34, color: "#1f3a5f"}].forEach(spec => {
+    const c = new google.maps.Circle({
+      strokeColor: spec.color, strokeOpacity: 0.7, strokeWeight: 1.5,
+      fillColor: spec.color, fillOpacity: 0.05,
+      map, center: {lat, lng}, radius: spec.r, clickable: false,
+    });
+    ringShapes.push(c);
+  });
+}
+
+function setColorMode(mode) {
+  colorMode = mode;
+  document.getElementById("color-brand-btn").classList.toggle("active", mode === "brand");
+  document.getElementById("color-stage-btn").classList.toggle("active", mode === "stage");
+  applyFilters();
+}
+
+function verdictColor(v) {
+  return v === "GO" ? "#27ae60" : v === "MAYBE" ? "#f1c40f" : v === "PASS" ? "#c0392b" : "#999";
+}
+
+function openDealInfo(d, marker) {
+  const stageColor = STAGE_COLOR[d.stage] || "#888";
+  const html = `
+    <div class="iw">
+      <h3>${escapeHtml(d.brand)}</h3>
+      <div class="iw-sub">${escapeHtml(d.address)}, ${escapeHtml(d.city)}, ${escapeHtml(d.state)}</div>
+      <span class="stage-pill" style="background:${stageColor}">${escapeHtml(d.stage)}</span>
+      <div class="gold-rule"></div>
+      ${d.siteType ? `<div class="iw-row"><span class="lbl">Site:</span> ${escapeHtml(d.siteType)}</div>` : ""}
+      ${d.gla ? `<div class="iw-row"><span class="lbl">GLA:</span> ${Number(d.gla).toLocaleString()} sf</div>` : ""}
+      ${d.rent ? `<div class="iw-row"><span class="lbl">Rent:</span> $${Number(d.rent).toFixed(2)}/sf</div>` : ""}
+      ${d.openDate ? `<div class="iw-row"><span class="lbl">Open:</span> ${escapeHtml(d.openDate)}</div>` : ""}
+      ${d.notes ? `<div class="iw-row" style="margin-top:6px"><span class="lbl">Notes:</span><br>${escapeHtml(d.notes)}</div>` : ""}
+      <div class="iw-actions">
+        <button onclick="editDeal('${d.id}')">Edit</button>
+        <button class="del" onclick="deleteDeal('${d.id}')">Delete</button>
+      </div>
+    </div>`;
+  infoWindow.setContent(html); infoWindow.open({ map, anchor: marker });
+}
+
+function openScoredInfo(s, marker) {
+  const vClass = "verdict-" + (s.verdict||"").toLowerCase();
+  const html = `
+    <div class="iw">
+      <h3>${escapeHtml(s.name || "Scored Site")}</h3>
+      <div class="iw-sub">${escapeHtml(s.address||"")}, ${escapeHtml(s.city||"")}, ${escapeHtml(s.state||"")}</div>
+      <span class="verdict-pill ${vClass}">${s.verdict||""} · ${s.score}/100</span>
+      <div class="gold-rule"></div>
+      <div class="iw-row"><span class="lbl">Concept:</span> ${escapeHtml(s.recommendedConcept || s.concept || "—")}</div>
+      ${s.salesEst ? `<div class="iw-row"><span class="lbl">Sales est:</span> ${escapeHtml(s.salesEst)}</div>` : ""}
+      <div class="iw-actions">
+        <button onclick="loadScoredSite('${s.id}')">Edit / Re-score</button>
+        <button onclick="showRings('${s.id}')">Show Rings</button>
+        <button onclick="goToReport('${s.id}')">Open Report</button>
+        <button class="del" onclick="deleteScoredSite('${s.id}')">Delete</button>
+      </div>
+    </div>`;
+  infoWindow.setContent(html); infoWindow.open({ map, anchor: marker });
+}
+
+function openLocInfo(loc, marker, label) {
+  const html = `
+    <div class="iw">
+      <h3>${escapeHtml(loc.brand || "—")}</h3>
+      <div class="iw-sub">${escapeHtml(label)}</div>
+      <div class="gold-rule"></div>
+      ${loc.address ? `<div class="iw-row"><span class="lbl">Address:</span> ${escapeHtml(loc.address)}</div>` : ""}
+      ${loc.city ? `<div class="iw-row"><span class="lbl">City:</span> ${escapeHtml(loc.city)}, ${escapeHtml(loc.state||"")}</div>` : ""}
+    </div>`;
+  infoWindow.setContent(html); infoWindow.open({ map, anchor: marker });
+}
+
+function showRings(id) { currentScoredSiteId = id; layerVis.rings = true; saveLayerVis(); applyFilters(); }
+
+function renderSummary() {
+  const visible = dealMarkers.length + scoredMarkers.length;
+  let html = `<div class="stat-row"><span class="lbl">Visible markers</span><span class="val">${visible}</span></div>`;
+  html += `<div class="stat-row"><span class="lbl">My Deals</span><span class="val">${dealMarkers.length}</span></div>`;
+  html += `<div class="stat-row"><span class="lbl">Scored Sites</span><span class="val">${scoredMarkers.length}</span></div>`;
+  if (layerVis.darden) html += `<div class="stat-row"><span class="lbl">Existing Darden</span><span class="val">${dardenMarkers.length}</span></div>`;
+  if (layerVis.comp) html += `<div class="stat-row"><span class="lbl">Competitors</span><span class="val">${compMarkers.length}</span></div>`;
+  document.getElementById("summary").innerHTML = html;
+}
+
+/* ===========================================================
+   DEAL FORM (existing tracker)
+   =========================================================== */
+function populateFormPicklists() {
+  document.getElementById("f-brand").innerHTML = `<option value="">Select brand...</option>` + BRANDS.map(b => `<option>${b.name}</option>`).join("");
+  document.getElementById("f-stage").innerHTML = `<option value="">Select stage...</option>` + STAGES.map(s => `<option>${s.name}</option>`).join("");
+  document.getElementById("s-concept").innerHTML = `<option value="">Auto-recommend</option>` + BRANDS.map(b => `<option>${b.name}</option>`).join("");
+  // anchor checkboxes
+  document.getElementById("c-anchors").innerHTML = ANCHOR_OPTIONS.map(a =>
+    `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; cursor:pointer;">
+      <input type="checkbox" value="${a}" onchange="updateScore()" /> ${a}</label>`).join("");
+}
+
+function resetForm() {
+  document.getElementById("deal-form").reset();
+  document.getElementById("f-id").value = "";
+  document.getElementById("form-title").textContent = "New Deal";
+}
+
+function editDeal(id) {
+  const d = deals.find(x => x.id === id);
+  if (!d) return;
+  switchView("form", document.querySelectorAll(".tab")[3]);
+  document.getElementById("form-title").textContent = "Edit Deal";
+  document.getElementById("f-id").value = d.id;
+  document.getElementById("f-brand").value = d.brand;
+  document.getElementById("f-stage").value = d.stage;
+  document.getElementById("f-address").value = d.address;
+  document.getElementById("f-city").value = d.city;
+  document.getElementById("f-state").value = d.state;
+  document.getElementById("f-sitetype").value = d.siteType || "";
+  document.getElementById("f-gla").value = d.gla || "";
+  document.getElementById("f-rent").value = d.rent || "";
+  document.getElementById("f-opendate").value = d.openDate || "";
+  document.getElementById("f-notes").value = d.notes || "";
+}
+
+async function saveDeal(e) {
+  e.preventDefault();
+  const id = document.getElementById("f-id").value || crypto.randomUUID();
+  const existing = deals.find(d => d.id === id);
+  const deal = {
+    id,
+    brand:    document.getElementById("f-brand").value,
+    stage:    document.getElementById("f-stage").value,
+    address:  document.getElementById("f-address").value.trim(),
+    city:     document.getElementById("f-city").value.trim(),
+    state:    document.getElementById("f-state").value.trim().toUpperCase(),
+    siteType: document.getElementById("f-sitetype").value,
+    gla:      document.getElementById("f-gla").value,
+    rent:     document.getElementById("f-rent").value,
+    openDate: document.getElementById("f-opendate").value,
+    notes:    document.getElementById("f-notes").value.trim(),
+    lat:      existing?.lat, lng: existing?.lng, geocodedAddress: existing?.geocodedAddress,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  const addressChanged = !existing || existing.address !== deal.address || existing.city !== deal.city || existing.state !== deal.state;
+  if (addressChanged && geocoder) {
+    try {
+      const r = await geocodeAddress(`${deal.address}, ${deal.city}, ${deal.state}`);
+      if (r) { deal.lat = r.lat; deal.lng = r.lng; deal.geocodedAddress = r.formatted; }
+      else alert("Couldn't geocode that address — saved, but won't appear on map until corrected.");
+    } catch (err) { alert("Geocoding error: " + err.message); }
+  }
+  if (existing) deals = deals.map(d => d.id === id ? deal : d); else deals.push(deal);
+  saveDeals(); rebuildStateFilter(); applyFilters(); renderTable(); resetForm();
+  switchView("map", document.querySelectorAll(".tab")[0]);
+  if (deal.lat) { map.panTo({lat:deal.lat,lng:deal.lng}); if (map.getZoom()<11) map.setZoom(13); }
+}
+
+function geocodeAddress(addr) {
+  return new Promise((resolve, reject) => {
+    geocoder.geocode({ address: addr }, (results, status) => {
+      if (status === "OK" && results[0]) {
+        const loc = results[0].geometry.location;
+        resolve({ lat: loc.lat(), lng: loc.lng(), formatted: results[0].formatted_address });
+      } else if (status === "ZERO_RESULTS") resolve(null);
+      else reject(new Error(status));
+    });
+  });
+}
+
+function deleteDeal(id) {
+  if (!confirm("Delete this deal?")) return;
+  deals = deals.filter(d => d.id !== id);
+  saveDeals(); rebuildStateFilter(); applyFilters(); renderTable(); if (infoWindow) infoWindow.close();
+}
+function clearAllDeals() {
+  if (!confirm(`Delete ALL ${deals.length} deals? This can't be undone.`)) return;
+  deals = []; saveDeals(); rebuildStateFilter(); applyFilters(); renderTable();
+}
+
+/* ===========================================================
+   SCORING ENGINE
+   =========================================================== */
+function getScoreInputs() {
+  return {
+    name: val("s-name"), address: val("s-address"), city: val("s-city"), state: val("s-state").toUpperCase(),
+    concept: val("s-concept"), siteType: val("s-sitetype"),
+    pop3: numv("d-pop3"), pop5: numv("d-pop5"),
+    hhi3: numv("d-hhi3"), hhi5: numv("d-hhi5"),
+    day3: numv("d-day3"), growth: numv("d-growth"),
+    aadt1: numv("t-aadt1"), aadt2: numv("t-aadt2"),
+    vis: numv("t-vis"), ing: numv("t-ing"), tNotes: val("t-notes"),
+    node: val("c-node"),
+    anchors: Array.from(document.querySelectorAll("#c-anchors input:checked")).map(cb => cb.value),
+    cOther: val("c-other"),
+    direct: numv("x-direct"), indirect: numv("x-indirect"),
+    distDarden: numv("x-dist-darden"), underserved: numv("x-underserved"),
+    acres: numv("q-acres"), parking: numv("q-parking"),
+    sign: numv("q-sign"), front: numv("q-front"),
+    entitle: numv("e-entitle"), timeline: numv("e-timeline"),
+    eNotes: val("e-notes"),
+  };
+}
+function val(id)  { return (document.getElementById(id).value || "").trim(); }
+function numv(id) { const v = document.getElementById(id).value; return v === "" ? null : parseFloat(v); }
+
+/* ---- Sub-scores (each 0-100 before weighting) ---- */
+function scoreDemo(i) {
+  let s = 0, n = 0;
+  if (i.pop3 != null)   { s += clamp01((i.pop3 - 20000) / (120000 - 20000)) * 100; n++; }
+  if (i.pop5 != null)   { s += clamp01((i.pop5 - 60000) / (300000 - 60000)) * 100; n++; }
+  if (i.hhi3 != null)   { s += clamp01((i.hhi3 - 50000) / (140000 - 50000)) * 100; n++; }
+  if (i.hhi5 != null)   { s += clamp01((i.hhi5 - 50000) / (140000 - 50000)) * 100; n++; }
+  if (i.day3 != null)   { s += clamp01((i.day3 - 5000) / (75000 - 5000)) * 100; n++; }
+  if (i.growth != null) { s += clamp01((i.growth + 1) / 8) * 100; n++; }
+  return n ? s / n : 0;
+}
+function scoreTraffic(i) {
+  let s = 0, n = 0;
+  if (i.aadt1 != null) { s += clamp01((i.aadt1 - 8000) / (60000 - 8000)) * 100; n++; }
+  if (i.aadt2 != null) { s += clamp01((i.aadt2 - 4000) / (40000 - 4000)) * 100 * 0.6; n += 0.6; }
+  if (i.vis  != null) { s += (i.vis / 3) * 100; n++; }
+  if (i.ing  != null) { s += (i.ing / 3) * 100; n++; }
+  return n ? s / n : 0;
+}
+function scoreCotenancy(i) {
+  let s = 0, n = 0;
+  const nodeMap = { mixed:90, lifestyle:90, regional_mall:80, entertainment:85, grocery:70, power:75, suburban_retail:55, standalone:25 };
+  if (i.node) { s += (nodeMap[i.node] || 50); n++; }
+  // Each strong anchor adds, capped at 100
+  if (i.anchors && i.anchors.length) { s += Math.min(100, 35 + i.anchors.length * 12); n++; }
+  return n ? s / n : 0;
+}
+function scoreCompetition(i) {
+  // Lower direct competitors = better; underserved bonus; cannibalization penalty if Darden too close
+  let s = 60; // neutral baseline
+  if (i.direct != null)   s -= Math.min(40, i.direct * 6);
+  if (i.indirect != null) s -= Math.min(15, i.indirect * 1.5);
+  if (i.underserved != null) s += i.underserved * 15;
+  if (i.distDarden != null) {
+    if (i.distDarden < 2) s -= 25;
+    else if (i.distDarden < 4) s -= 10;
+    else if (i.distDarden > 8) s += 5;
+  }
+  return clamp(s, 0, 100);
+}
+function scoreSiteQuality(i) {
+  let s = 0, n = 0;
+  if (i.acres != null)   { s += clamp01((i.acres - 0.8) / (2.5 - 0.8)) * 100; n++; }
+  if (i.parking != null) { s += clamp01((i.parking - 60) / (180 - 60)) * 100; n++; }
+  if (i.sign != null)    { s += (i.sign / 3) * 100; n++; }
+  if (i.front != null)   { s += (i.front / 3) * 100; n++; }
+  return n ? s / n : 0;
+}
+function scoreExecution(i) {
+  let s = 0, n = 0;
+  if (i.entitle != null)  { s += (i.entitle / 3) * 100; n++; }
+  if (i.timeline != null) { s += (i.timeline / 3) * 100; n++; }
+  return n ? s / n : 0;
+}
+function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+function clamp01(x) { return clamp(x, 0, 1); }
+
+function getWeightsFor(concept) {
+  if (concept && conceptWeights[concept]) return conceptWeights[concept];
+  return DEFAULT_WEIGHTS;
+}
+
+function computeScore(i) {
+  const subs = {
+    demo:        scoreDemo(i),
+    traffic:     scoreTraffic(i),
+    cotenancy:   scoreCotenancy(i),
+    competition: scoreCompetition(i),
+    quality:     scoreSiteQuality(i),
+    execution:   scoreExecution(i),
+  };
+  const w = getWeightsFor(i.concept);
+  const total = Object.entries(subs).reduce((acc, [k,v]) => acc + (v * (w[k]||0) / 100), 0);
+  return { subs, weights: w, total: Math.round(total) };
+}
+
+function verdictFor(score) {
+  if (score >= 75) return "GO";
+  if (score >= 55) return "MAYBE";
+  return "PASS";
+}
+
+function recommendConcept(i) {
+  // Score every concept and pick highest fit
+  const ranked = BRANDS.map(b => {
+    const r = CONCEPT_RULES[b.name];
+    if (!r) return { brand: b.name, fit: 0, reasons: [] };
+    let fit = 50; // baseline
+    const reasons = [];
+    const hhi = i.hhi3 || i.hhi5;
+    if (hhi != null) {
+      if (hhi >= r.minHHI) { fit += 15; reasons.push(`HHI $${(hhi/1000).toFixed(0)}k clears ${b.name} threshold ($${(r.minHHI/1000).toFixed(0)}k)`); }
+      else                 { fit -= 25; reasons.push(`HHI $${(hhi/1000).toFixed(0)}k below ${b.name} threshold ($${(r.minHHI/1000).toFixed(0)}k)`); }
+    }
+    if (i.day3 != null) {
+      if (i.day3 >= r.minDayPop) { fit += 8; }
+      else                       { fit -= 12; reasons.push(`Daytime pop ${i.day3.toLocaleString()} below ${r.minDayPop.toLocaleString()}`); }
+    }
+    if (i.node && r.prefersNodes.includes(i.node)) { fit += 12; reasons.push(`Node type "${i.node}" preferred`); }
+    if (i.anchors) {
+      const matches = i.anchors.filter(a => r.likes.includes(a));
+      if (matches.length) { fit += Math.min(15, matches.length * 5); reasons.push(`Strong co-tenants: ${matches.join(", ")}`); }
+    }
+    if (i.distDarden != null && b.name) {
+      if (i.distDarden < 4) { fit -= 10; reasons.push(`Existing Darden ${i.distDarden} mi — cannibalization risk`); }
+    }
+    return { brand: b.name, fit: clamp(fit, 0, 100), reasons, note: r.note };
+  }).sort((a,b) => b.fit - a.fit);
+
+  return ranked;
+}
+
+function estimateSales(concept, i) {
+  const b = BRANDS.find(x => x.name === concept);
+  if (!b) return null;
+  // Very rough: avgPSF × avgGLA, modulated by demographics multiplier
+  const baseAUV = b.avgPSF * b.avgGLA; // dollars
+  let mult = 1.0;
+  if (i.hhi3 != null) mult *= clamp(0.7 + (i.hhi3 - 50000)/200000, 0.7, 1.4);
+  if (i.pop3 != null) mult *= clamp(0.75 + (i.pop3 - 30000)/300000, 0.75, 1.35);
+  if (i.day3 != null) mult *= clamp(0.85 + (i.day3 - 10000)/200000, 0.85, 1.25);
+  if (i.node === "mixed" || i.node === "lifestyle" || i.node === "entertainment") mult *= 1.08;
+  if (i.node === "standalone") mult *= 0.85;
+  const point = baseAUV * mult;
+  const lo = point * 0.82, hi = point * 1.18;
+  return { lo, hi, point, fmt: `$${(lo/1e6).toFixed(1)}M – $${(hi/1e6).toFixed(1)}M` };
+}
+
+function updateScore() {
+  const i = getScoreInputs();
+  const r = computeScore(i);
+  const verdict = verdictFor(r.total);
+  document.getElementById("sc-total").textContent = r.total || "—";
+  const vEl = document.getElementById("sc-verdict");
+  vEl.innerHTML = r.total ? `<span class="verdict-pill verdict-${verdict.toLowerCase()}">${verdict}</span>` : "";
+
+  const labels = { demo:"Demographics", traffic:"Traffic/Access", cotenancy:"Co-tenancy", competition:"Competition", quality:"Site Quality", execution:"Execution" };
+  document.getElementById("sc-bars").innerHTML = Object.entries(r.subs).map(([k,v]) => `
+    <div class="score-bar-row">
+      <div class="lbl">${labels[k]}</div>
+      <div class="score-bar"><div class="fill" style="width:${Math.round(v)}%; background:${barColor(v)};"></div></div>
+      <div class="val">${Math.round(v)}</div>
+    </div>`).join("");
+
+  // Concept recommendation
+  const ranked = recommendConcept(i);
+  const conceptEl = document.getElementById("sc-concept");
+  if (i.concept) {
+    const r2 = ranked.find(x => x.brand === i.concept);
+    conceptEl.style.display = "block";
+    conceptEl.innerHTML = `
+      <div class="lbl">Concept fit: ${i.concept}</div>
+      <div class="pick">${i.concept} — ${Math.round(r2?.fit||0)}/100 fit</div>
+      <div class="reason">${(r2?.reasons||[]).slice(0,3).join(" · ") || (r2?.note||"")}</div>
+      <div class="reason" style="margin-top:6px;"><strong>Best alternative:</strong> ${ranked[0].brand !== i.concept ? ranked[0].brand : ranked[1].brand} (${Math.round(ranked[0].brand !== i.concept ? ranked[0].fit : ranked[1].fit)}/100)</div>`;
+  } else if (r.total) {
+    const top = ranked[0];
+    conceptEl.style.display = "block";
+    conceptEl.innerHTML = `
+      <div class="lbl">Best-fit concept</div>
+      <div class="pick">${top.brand}</div>
+      <div class="reason">${(top.reasons||[]).slice(0,3).join(" · ") || top.note}</div>
+      <div class="reason" style="margin-top:6px;"><strong>Runner-up:</strong> ${ranked[1].brand} (${Math.round(ranked[1].fit)}/100)</div>`;
+  } else {
+    conceptEl.style.display = "none";
+  }
+
+  // Sales estimate
+  const concept = i.concept || ranked[0]?.brand;
+  if (concept && r.total) {
+    const est = estimateSales(concept, i);
+    document.getElementById("sc-sales").textContent = est ? est.fmt : "—";
+  } else {
+    document.getElementById("sc-sales").textContent = "—";
+  }
+  return { inputs: i, result: r, verdict, ranked, concept };
+}
+
+function barColor(v) { if (v >= 75) return "var(--good)"; if (v >= 55) return "var(--gold)"; if (v >= 35) return "var(--orange)"; return "var(--bad)"; }
+
+function onConceptChange() { updateScore(); }
+
+function resetScore() {
+  ["s-name","s-address","s-city","s-state","s-concept","s-sitetype",
+   "d-pop3","d-pop5","d-hhi3","d-hhi5","d-day3","d-growth",
+   "t-aadt1","t-aadt2","t-vis","t-ing","t-notes",
+   "c-node","c-other","x-direct","x-indirect","x-dist-darden","x-underserved",
+   "q-acres","q-parking","q-sign","q-front","e-entitle","e-timeline","e-notes"
+  ].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  document.querySelectorAll("#c-anchors input").forEach(cb => cb.checked = false);
+  document.getElementById("s-editing-id").value = "";
+  updateScore();
+}
+
+async function saveScoredSite() {
+  const out = updateScore();
+  if (!out.result.total) { alert("Fill out at least the demographic and node inputs first."); return; }
+  const i = out.inputs;
+  if (!i.address || !i.city || !i.state) { alert("Address, City, State are required to put it on the map."); return; }
+
+  const editingId = document.getElementById("s-editing-id").value;
+  const id = editingId || crypto.randomUUID();
+  const existing = scoredSites.find(s => s.id === id);
+
+  let lat = existing?.lat, lng = existing?.lng;
+  const addressChanged = !existing || existing.address !== i.address || existing.city !== i.city || existing.state !== i.state;
+  if (addressChanged && geocoder) {
+    try {
+      const r = await geocodeAddress(`${i.address}, ${i.city}, ${i.state}`);
+      if (r) { lat = r.lat; lng = r.lng; }
+    } catch (err) { console.warn(err); }
+  }
+
+  const concept = out.concept;
+  const est = concept ? estimateSales(concept, i) : null;
+
+  const site = {
+    id, ...i,
+    score: out.result.total,
+    subs: out.result.subs,
+    verdict: out.verdict,
+    recommendedConcept: concept,
+    conceptRanking: out.ranked.slice(0, 5).map(x => ({ brand: x.brand, fit: Math.round(x.fit), reasons: x.reasons })),
+    salesEst: est ? est.fmt : null,
+    salesPoint: est ? Math.round(est.point) : null,
+    lat, lng,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  if (existing) scoredSites = scoredSites.map(s => s.id === id ? site : s);
+  else scoredSites.push(site);
+  saveScored();
+  rebuildStateFilter();
+  applyFilters();
+  renderScoredTable();
+  renderReportPicker();
+  resetScore();
+  switchView("map", document.querySelectorAll(".tab")[0]);
+  if (lat) {
+    currentScoredSiteId = id;
+    map.panTo({lat,lng});
+    if (map.getZoom() < 12) map.setZoom(13);
+    drawRings(lat, lng);
+  }
+}
+
+function loadScoredSite(id) {
+  const s = scoredSites.find(x => x.id === id);
+  if (!s) return;
+  switchView("score", document.querySelectorAll(".tab")[1]);
+  document.getElementById("s-editing-id").value = id;
+  const setIf = (k, v) => { const el = document.getElementById(k); if (el != null && v != null) el.value = v; };
+  setIf("s-name", s.name); setIf("s-address", s.address); setIf("s-city", s.city); setIf("s-state", s.state);
+  setIf("s-concept", s.concept); setIf("s-sitetype", s.siteType);
+  setIf("d-pop3", s.pop3); setIf("d-pop5", s.pop5); setIf("d-hhi3", s.hhi3); setIf("d-hhi5", s.hhi5);
+  setIf("d-day3", s.day3); setIf("d-growth", s.growth);
+  setIf("t-aadt1", s.aadt1); setIf("t-aadt2", s.aadt2); setIf("t-vis", s.vis); setIf("t-ing", s.ing); setIf("t-notes", s.tNotes);
+  setIf("c-node", s.node); setIf("c-other", s.cOther);
+  document.querySelectorAll("#c-anchors input").forEach(cb => cb.checked = (s.anchors||[]).includes(cb.value));
+  setIf("x-direct", s.direct); setIf("x-indirect", s.indirect); setIf("x-dist-darden", s.distDarden); setIf("x-underserved", s.underserved);
+  setIf("q-acres", s.acres); setIf("q-parking", s.parking); setIf("q-sign", s.sign); setIf("q-front", s.front);
+  setIf("e-entitle", s.entitle); setIf("e-timeline", s.timeline); setIf("e-notes", s.eNotes);
+  updateScore();
+}
+
+function deleteScoredSite(id) {
+  if (!confirm("Delete this scored site?")) return;
+  scoredSites = scoredSites.filter(s => s.id !== id);
+  saveScored(); rebuildStateFilter(); applyFilters(); renderScoredTable(); renderReportPicker();
+  if (infoWindow) infoWindow.close();
+}
+
+/* ===========================================================
+   TABLES
+   =========================================================== */
+function renderTable() {
+  const host = document.getElementById("table-host");
+  if (!deals.length) { host.innerHTML = '<div class="empty">No pipeline deals yet. Use "+ New Deal" to add one.</div>'; return; }
+  const sorted = [...deals].sort((a, b) => (b.updatedAt||"").localeCompare(a.updatedAt||""));
+  host.innerHTML = `
+    <table class="deals">
+      <thead><tr>
+        <th>Brand</th><th>Stage</th><th>Address</th><th>City</th><th>ST</th>
+        <th>Site Type</th><th>GLA</th><th>Rent</th><th>Open</th><th>Updated</th><th></th>
+      </tr></thead>
+      <tbody>${sorted.map(d => {
+        const sc = STAGE_COLOR[d.stage] || "#888";
+        const bc = BRAND_COLOR[d.brand] || "#888";
+        return `<tr>
+          <td><span class="swatch" style="background:${bc}"></span> ${escapeHtml(d.brand)}</td>
+          <td><span class="stage-pill" style="background:${sc}">${escapeHtml(d.stage)}</span></td>
+          <td>${escapeHtml(d.address)}</td><td>${escapeHtml(d.city)}</td><td>${escapeHtml(d.state)}</td>
+          <td>${escapeHtml(d.siteType||"")}</td>
+          <td>${d.gla?Number(d.gla).toLocaleString():""}</td>
+          <td>${d.rent?"$"+Number(d.rent).toFixed(2):""}</td>
+          <td>${escapeHtml(d.openDate||"")}</td>
+          <td>${d.updatedAt?d.updatedAt.slice(0,10):""}</td>
+          <td class="row-actions">
+            <button onclick="editDeal('${d.id}')">Edit</button>
+            <button onclick="deleteDeal('${d.id}')" style="color:#c0392b">Del</button>
+          </td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table>`;
+}
+
+function renderScoredTable() {
+  const host = document.getElementById("scored-host");
+  if (!scoredSites.length) { host.innerHTML = '<div class="empty">No scored sites yet. Use the "Score Site" tab.</div>'; return; }
+  const sorted = [...scoredSites].sort((a, b) => b.score - a.score);
+  host.innerHTML = `
+    <table class="scored">
+      <thead><tr>
+        <th>Site</th><th>City, ST</th><th>Score</th><th>Verdict</th><th>Concept</th><th>Sales Est.</th><th>Updated</th><th></th>
+      </tr></thead>
+      <tbody>${sorted.map(s => `
+        <tr>
+          <td>${escapeHtml(s.name||"—")}<div style="font-size:11px; color:var(--muted);">${escapeHtml(s.address||"")}</div></td>
+          <td>${escapeHtml(s.city||"")}, ${escapeHtml(s.state||"")}</td>
+          <td style="font-family:'Montserrat',sans-serif; font-weight:700; color:var(--navy);">${s.score}</td>
+          <td><span class="verdict-pill verdict-${(s.verdict||"").toLowerCase()}">${s.verdict||""}</span></td>
+          <td>${escapeHtml(s.recommendedConcept||"—")}</td>
+          <td>${escapeHtml(s.salesEst||"—")}</td>
+          <td>${s.updatedAt?s.updatedAt.slice(0,10):""}</td>
+          <td class="row-actions">
+            <button onclick="loadScoredSite('${s.id}')">Edit</button>
+            <button onclick="goToReport('${s.id}')">Report</button>
+            <button onclick="deleteScoredSite('${s.id}')" style="color:#c0392b">Del</button>
+          </td>
+        </tr>`).join("")}</tbody>
+    </table>`;
+}
+
+/* ===========================================================
+   MARKETS — LOCATIONS UPLOAD + WEIGHTS
+   =========================================================== */
+async function importLocations(e, kind) {
+  const file = e.target.files[0]; if (!file) return;
+  const buf = await file.arrayBuffer();
+  let rows;
+  if (file.name.toLowerCase().endsWith(".csv")) {
+    const text = new TextDecoder().decode(buf);
+    rows = parseCSV(text);
+  } else {
+    const wb = XLSX.read(buf);
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+  }
+  if (!rows.length) { alert("No rows found."); return; }
+
+  const cleaned = rows.map(r => ({
+    brand: (r.Brand||r.brand||"").toString().trim(),
+    address: (r.Address||r.address||"").toString().trim(),
+    city: (r.City||r.city||"").toString().trim(),
+    state: (r.State||r.state||"").toString().trim().toUpperCase(),
+    lat: r.Lat||r.lat||r.Latitude||"" ? parseFloat(r.Lat||r.lat||r.Latitude) : null,
+    lng: r.Lng||r.lng||r.Longitude||r.Lon||r.long||"" ? parseFloat(r.Lng||r.lng||r.Longitude||r.Lon||r.long) : null,
+  })).filter(r => r.brand && (r.lat || (r.address && r.city && r.state)));
+
+  if (!cleaned.length) { alert("No valid rows. Need Brand + (Address+City+State) or (Brand + Lat + Lng)."); return; }
+
+  const needGeocode = cleaned.filter(r => !r.lat || !r.lng);
+  if (needGeocode.length) {
+    if (!confirm(`${cleaned.length} rows. ${needGeocode.length} need geocoding (counts against your Google Maps quota — about $5/1000 lookups). Proceed?`)) {
+      e.target.value = ""; return;
+    }
+    let geoOk = 0;
+    for (const r of needGeocode) {
+      try {
+        const g = await geocodeAddress(`${r.address}, ${r.city}, ${r.state}`);
+        if (g) { r.lat = g.lat; r.lng = g.lng; geoOk++; }
+        await new Promise(res => setTimeout(res, 80));
+      } catch (err) { /* skip */ }
+    }
+    console.log(`Geocoded ${geoOk}/${needGeocode.length}`);
+  }
+
+  if (kind === "darden") { dardenLocs = dardenLocs.concat(cleaned); saveDarden(); }
+  else                   { compLocs   = compLocs.concat(cleaned);   saveComp();   }
+  e.target.value = "";
+  updateLayerCounts();
+  applyFilters();
+  alert(`Loaded ${cleaned.length} locations.`);
+}
+
+function clearLocations(kind) {
+  if (kind === "darden") {
+    if (!confirm(`Clear all ${dardenLocs.length} Darden locations?`)) return;
+    dardenLocs = []; saveDarden();
+  } else {
+    if (!confirm(`Clear all ${compLocs.length} competitor locations?`)) return;
+    compLocs = []; saveComp();
+  }
+  updateLayerCounts(); applyFilters();
+}
+
+function parseCSV(text) {
+  // Tiny CSV parser handling quoted fields & commas
+  const lines = text.replace(/\r/g, "").split("\n").filter(l => l.trim());
+  if (!lines.length) return [];
+  const split = line => {
+    const out = []; let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') {
+        if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (c === "," && !inQ) { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out;
+  };
+  const headers = split(lines[0]).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = split(line);
+    return Object.fromEntries(headers.map((h, i) => [h, vals[i] ?? ""]));
+  });
+}
+
+function buildWeightsTable() {
+  const host = document.getElementById("weights-host");
+  const cats = ["demo","traffic","cotenancy","competition","quality","execution"];
+  const labels = { demo:"Demographics", traffic:"Traffic", cotenancy:"Co-tenancy", competition:"Competition", quality:"Site Quality", execution:"Execution" };
+  let html = `<table class="weights-table"><thead><tr><th>Concept</th>${cats.map(c=>`<th>${labels[c]}</th>`).join("")}<th>Total</th></tr></thead><tbody>`;
+  BRANDS.forEach(b => {
+    const w = conceptWeights[b.name] || DEFAULT_WEIGHTS;
+    html += `<tr><td>${b.name}</td>${cats.map(c => `<td><input type="number" min="0" max="100" data-brand="${b.name}" data-cat="${c}" value="${w[c]}" oninput="updateWeightsTotal('${b.name}')" /></td>`).join("")}<td id="wtot-${cssId(b.name)}" style="font-family:'Montserrat',sans-serif; font-weight:700;">${cats.reduce((a,c)=>a+(w[c]||0),0)}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  host.innerHTML = html;
+}
+function cssId(s) { return s.replace(/[^A-Za-z0-9]/g, "_"); }
+
+function updateWeightsTotal(brand) {
+  const inputs = document.querySelectorAll(`input[data-brand="${brand}"]`);
+  let tot = 0;
+  inputs.forEach(i => tot += parseFloat(i.value)||0);
+  const cell = document.getElementById(`wtot-${cssId(brand)}`);
+  if (cell) { cell.textContent = tot; cell.style.color = tot === 100 ? "var(--good)" : "var(--bad)"; }
+}
+
+function saveWeights() {
+  const newWeights = {};
+  let allOk = true;
+  BRANDS.forEach(b => {
+    const w = {};
+    document.querySelectorAll(`input[data-brand="${b.name}"]`).forEach(i => w[i.dataset.cat] = parseFloat(i.value)||0);
+    const tot = Object.values(w).reduce((a,v)=>a+v,0);
+    if (tot !== 100) allOk = false;
+    newWeights[b.name] = w;
+  });
+  if (!allOk) {
+    document.getElementById("weights-msg").textContent = "Each row must total 100. Fix red rows first.";
+    return;
+  }
+  conceptWeights = newWeights; saveWeightsLS();
+  document.getElementById("weights-msg").textContent = "Saved.";
+  setTimeout(() => document.getElementById("weights-msg").textContent = "", 2500);
+}
+
+function resetWeights() {
+  if (!confirm("Reset all concept weights to defaults?")) return;
+  conceptWeights = buildDefaultWeights(); saveWeightsLS(); buildWeightsTable();
+}
+
+function buildRulesView() {
+  const host = document.getElementById("rules-host");
+  let html = `<table class="locs"><thead><tr><th>Concept</th><th>Min HHI</th><th>Min Daytime Pop</th><th>Preferred nodes</th><th>Strong co-tenant signals</th><th>Notes</th></tr></thead><tbody>`;
+  BRANDS.forEach(b => {
+    const r = CONCEPT_RULES[b.name];
+    if (!r) return;
+    html += `<tr>
+      <td><span class="swatch" style="background:${b.color}"></span> ${b.name}</td>
+      <td>$${(r.minHHI/1000).toFixed(0)}k</td>
+      <td>${r.minDayPop.toLocaleString()}</td>
+      <td>${r.prefersNodes.join(", ")}</td>
+      <td>${r.likes.join(", ")}</td>
+      <td style="font-size:11.5px;">${r.note}</td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  host.innerHTML = html;
+}
+
+/* ===========================================================
+   EXPORT / IMPORT — DEALS
+   =========================================================== */
+function exportXlsx() {
+  if (!deals.length && !scoredSites.length) { alert("Nothing to export yet."); return; }
+  const wb = XLSX.utils.book_new();
+  if (deals.length) {
+    const data = deals.map(d => ({
+      Brand: d.brand, Stage: d.stage, Address: d.address, City: d.city, State: d.state,
+      "Site Type": d.siteType||"", GLA: d.gla||"", "Rent ($/sf)": d.rent||"", "Target Open": d.openDate||"",
+      Notes: d.notes||"", Lat: d.lat||"", Lng: d.lng||"",
+      Created: d.createdAt||"", Updated: d.updatedAt||""
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "Deals");
+  }
+  if (scoredSites.length) {
+    const data = scoredSites.map(s => ({
+      Site: s.name||"", Concept: s.concept||"", "Recommended Concept": s.recommendedConcept||"",
+      Address: s.address||"", City: s.city||"", State: s.state||"",
+      Score: s.score, Verdict: s.verdict||"", "Sales Estimate": s.salesEst||"",
+      "Pop 3mi": s.pop3||"", "Pop 5mi": s.pop5||"", "HHI 3mi": s.hhi3||"", "HHI 5mi": s.hhi5||"",
+      "Daytime Pop 3mi": s.day3||"", "Pop Growth %": s.growth||"",
+      "AADT Front": s.aadt1||"", "AADT Side": s.aadt2||"",
+      Node: s.node||"", Anchors: (s.anchors||[]).join("; "),
+      "Direct Comp": s.direct||"", "Indirect Comp": s.indirect||"", "Nearest Darden (mi)": s.distDarden||"",
+      "Site Type": s.siteType||"", Acres: s.acres||"", Parking: s.parking||"",
+      Lat: s.lat||"", Lng: s.lng||"",
+      Created: s.createdAt||"", Updated: s.updatedAt||""
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "Scored Sites");
+  }
+  const stamp = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `Darden_SiteSelector_${stamp}.xlsx`);
+}
+
+async function importXlsx(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf);
+  // Try Deals sheet first, else first sheet
+  const sheetName = wb.SheetNames.includes("Deals") ? "Deals" : wb.SheetNames[0];
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
+  if (!rows.length) { alert("No rows."); return; }
+
+  const newDeals = []; let skipped = 0;
+  for (const r of rows) {
+    const brand = (r.Brand||r.brand||"").toString().trim();
+    const address = (r.Address||r.address||"").toString().trim();
+    const city = (r.City||r.city||"").toString().trim();
+    const state = (r.State||r.state||"").toString().trim().toUpperCase();
+    if (!brand || !address || !city || !state) { skipped++; continue; }
+    newDeals.push({
+      id: crypto.randomUUID(), brand,
+      stage: (r.Stage||r.stage||"Prospect").toString().trim(),
+      address, city, state,
+      siteType: (r["Site Type"]||r.siteType||"").toString().trim(),
+      gla: r.GLA||r.gla||"", rent: r["Rent ($/sf)"]||r.rent||"",
+      openDate: r["Target Open"]||r.openDate||"",
+      notes: (r.Notes||r.notes||"").toString().trim(),
+      lat: r.Lat? parseFloat(r.Lat) : undefined,
+      lng: r.Lng? parseFloat(r.Lng) : undefined,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    });
+  }
+  if (!newDeals.length) { alert("No valid rows. Need Brand, Address, City, State columns."); return; }
+  if (!confirm(`Import ${newDeals.length} deal(s)? (${skipped} skipped). Records without Lat/Lng will be geocoded.`)) {
+    e.target.value = ""; return;
+  }
+  let geocoded = 0;
+  for (const d of newDeals) {
+    if (d.lat && d.lng) continue;
+    try {
+      const r = await geocodeAddress(`${d.address}, ${d.city}, ${d.state}`);
+      if (r) { d.lat = r.lat; d.lng = r.lng; geocoded++; }
+      await new Promise(r => setTimeout(r, 80));
+    } catch (err) { /* skip */ }
+  }
+  deals = deals.concat(newDeals);
+  saveDeals(); rebuildStateFilter(); applyFilters(); renderTable();
+  e.target.value = "";
+  alert(`Imported ${newDeals.length}. Geocoded ${geocoded}. Skipped ${skipped}.`);
+}
+
+/* ===========================================================
+   REPORTS
+   =========================================================== */
+function renderReportPicker() {
+  const sel = document.getElementById("report-pick");
+  if (!scoredSites.length) {
+    sel.innerHTML = `<option>No scored sites yet</option>`;
+    document.getElementById("report-host").innerHTML = `<div class="empty">Score a site to generate a report.</div>`;
+    return;
+  }
+  sel.innerHTML = scoredSites.map(s => `<option value="${s.id}">${escapeHtml(s.name||"—")} — ${escapeHtml(s.city||"")}, ${escapeHtml(s.state||"")} (${s.score})</option>`).join("");
+  renderReport();
+}
+
+function renderReport() {
+  const id = document.getElementById("report-pick").value;
+  const s = scoredSites.find(x => x.id === id);
+  if (!s) return;
+  const host = document.getElementById("report-host");
+  const concept = s.recommendedConcept || s.concept || "—";
+  const conceptNote = CONCEPT_RULES[concept]?.note || "";
+  const verdictColors = { GO: "var(--good)", MAYBE: "var(--gold)", PASS: "var(--bad)" };
+  const subBars = (subs) => {
+    const labels = { demo:"Demographics", traffic:"Traffic & Access", cotenancy:"Co-tenancy", competition:"Competition", quality:"Site Quality", execution:"Execution" };
+    return Object.entries(subs).map(([k,v]) => `
+      <div class="score-bar-row"><div class="lbl">${labels[k]}</div>
+      <div class="score-bar"><div class="fill" style="width:${Math.round(v)}%; background:${barColor(v)}"></div></div>
+      <div class="val">${Math.round(v)}</div></div>`).join("");
+  };
+  const strengths = []; const weaknesses = []; const risks = [];
+  Object.entries(s.subs||{}).forEach(([k,v]) => {
+    const labels = { demo:"Demographics", traffic:"Traffic/Access", cotenancy:"Co-tenancy", competition:"Competition", quality:"Site Quality", execution:"Execution" };
+    if (v >= 75) strengths.push(labels[k]);
+    else if (v < 50) weaknesses.push(labels[k]);
+  });
+  if (s.distDarden != null && s.distDarden < 4) risks.push(`Cannibalization risk — existing Darden ${s.distDarden} mi away.`);
+  if ((s.direct||0) >= 4) risks.push(`${s.direct} direct competitors within 3 miles — saturated trade area.`);
+  if (s.subs?.execution != null && s.subs.execution < 50) risks.push("Execution risk: entitlement / timeline concerns.");
+  if (s.growth != null && s.growth < 0) risks.push(`Negative population growth (${s.growth}%) over 5 years.`);
+
+  host.innerHTML = `
+    <div class="report-doc" id="report-doc">
+      <h1>${escapeHtml(s.name||"Site Opportunity Memo")}</h1>
+      <div class="meta-row">${escapeHtml(s.address||"")}, ${escapeHtml(s.city||"")}, ${escapeHtml(s.state||"")} &nbsp;·&nbsp; Generated ${new Date().toLocaleDateString()}</div>
+
+      <div class="verdict-banner" style="background:${verdictColors[s.verdict]||'#888'}">
+        ${s.verdict||""} &nbsp;·&nbsp; Composite Score ${s.score}/100
+      </div>
+
+      <h2>Recommendation</h2>
+      <p><strong>Concept:</strong> ${escapeHtml(concept)}</p>
+      <p style="color:var(--muted); font-size:11.5px;">${escapeHtml(conceptNote)}</p>
+      <p><strong>Sales potential (rule-based estimate):</strong> ${escapeHtml(s.salesEst||"—")}<br>
+      <span style="color:var(--muted); font-size:11px;">Estimate based on concept benchmarks × demographic multipliers. Replace with Placer / internal sales models when available.</span></p>
+
+      <h2>Score Breakdown</h2>
+      ${subBars(s.subs||{})}
+
+      <h2>Concept Fit Ranking</h2>
+      <table>${(s.conceptRanking||[]).slice(0,5).map(r => `<tr><td>${escapeHtml(r.brand)}</td><td>${r.fit}/100 fit · ${escapeHtml((r.reasons||[]).slice(0,2).join("; "))}</td></tr>`).join("")}</table>
+
+      <h2>Trade Area Demographics</h2>
+      <table>
+        <tr><td>Population, 3-mile</td><td>${s.pop3?Number(s.pop3).toLocaleString():"—"}</td></tr>
+        <tr><td>Population, 5-mile</td><td>${s.pop5?Number(s.pop5).toLocaleString():"—"}</td></tr>
+        <tr><td>Median HHI, 3-mile</td><td>${s.hhi3?"$"+Number(s.hhi3).toLocaleString():"—"}</td></tr>
+        <tr><td>Median HHI, 5-mile</td><td>${s.hhi5?"$"+Number(s.hhi5).toLocaleString():"—"}</td></tr>
+        <tr><td>Daytime Pop., 3-mile</td><td>${s.day3?Number(s.day3).toLocaleString():"—"}</td></tr>
+        <tr><td>5-yr Population Growth</td><td>${s.growth!=null?s.growth+"%":"—"}</td></tr>
+      </table>
+
+      <h2>Competitive Landscape</h2>
+      <table>
+        <tr><td>Direct competitors w/in 3 mi</td><td>${s.direct!=null?s.direct:"—"}</td></tr>
+        <tr><td>Indirect competitors w/in 3 mi</td><td>${s.indirect!=null?s.indirect:"—"}</td></tr>
+        <tr><td>Nearest existing Darden</td><td>${s.distDarden!=null?s.distDarden+" mi":"—"}</td></tr>
+        <tr><td>Underserved category?</td><td>${s.underserved!=null? (s.underserved>=2?"Clear gap":s.underserved>=1?"Some gap":"Well served") :"—"}</td></tr>
+      </table>
+
+      <h2>Real Estate Strengths &amp; Weaknesses</h2>
+      <h3>Strengths</h3>
+      <p>${strengths.length?strengths.map(escapeHtml).join(" · "):"—"}</p>
+      <h3>Weaknesses</h3>
+      <p>${weaknesses.length?weaknesses.map(escapeHtml).join(" · "):"—"}</p>
+
+      <h2>Site Particulars</h2>
+      <table>
+        <tr><td>Site Type</td><td>${escapeHtml(s.siteType||"—")}</td></tr>
+        <tr><td>Parcel Size</td><td>${s.acres?s.acres+" acres":"—"}</td></tr>
+        <tr><td>Parking</td><td>${s.parking?Number(s.parking).toLocaleString()+" spaces":"—"}</td></tr>
+        <tr><td>Front-Road AADT</td><td>${s.aadt1?Number(s.aadt1).toLocaleString():"—"}</td></tr>
+        <tr><td>Co-tenant Anchors</td><td>${(s.anchors||[]).join(", ")||"—"}</td></tr>
+      </table>
+
+      <h2>Key Risks</h2>
+      <p>${risks.length?risks.map(escapeHtml).join("<br>"):"None flagged based on current inputs."}</p>
+
+      <h2>Recommended Next Steps</h2>
+      <p>
+        ${verdictNextSteps(s.verdict, s)}
+      </p>
+
+      ${s.eNotes ? `<h2>Deal Notes</h2><p>${escapeHtml(s.eNotes)}</p>` : ""}
+
+      <div style="margin-top:36px; font-size:10px; color:var(--muted); border-top:1px solid #eee; padding-top:8px;">
+        Generated by Darden Site Selector · ${escapeHtml(s.createdAt?.slice(0,10)||"")} · For internal review.
+      </div>
+    </div>`;
+}
+
+function verdictNextSteps(v, s) {
+  if (v === "GO") return "Tour the site. Tee up LOI / preliminary terms. Order ALTA + Phase I if ground-up. Pull Placer report and confirm sales projection. Prep for committee.";
+  if (v === "MAYBE") return "Pull deeper data on the weak categories (likely demographics or competition). Consider alternate concept fit (see ranking above). Drive the trade area before committing time.";
+  return "Pass for now or escalate only if a strategic reason exists. Document the why for future reference.";
+}
+
+function goToReport(id) {
+  switchView("reports", document.querySelectorAll(".tab")[5]);
+  document.getElementById("report-pick").value = id;
+  renderReport();
+}
+
+function exportReportDocx() {
+  // Simple HTML → DOCX via Word's HTML-to-DOC ingestion (Word handles HTML files renamed .doc fine)
+  const id = document.getElementById("report-pick").value;
+  const s = scoredSites.find(x => x.id === id);
+  if (!s) return;
+  const doc = document.getElementById("report-doc").outerHTML;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(s.name||"Site Memo")}</title></head><body style="font-family: Calibri, Arial, sans-serif;">${doc}</body></html>`;
+  const blob = new Blob([html], { type: "application/msword" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `${(s.name||"site").replace(/[^A-Za-z0-9]/g,'_')}_${s.state||""}.doc`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ===========================================================
+   UI HELPERS + BOOT
+   =========================================================== */
+function switchView(name, tabEl) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("view-" + name).classList.add("active");
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  if (tabEl) tabEl.classList.add("active");
+  if (name === "table")    { renderTable(); renderScoredTable(); }
+  if (name === "markets")  { buildWeightsTable(); buildRulesView(); }
+  if (name === "reports")  { renderReportPicker(); }
+  if (name === "score")    { updateScore(); }
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+populateFormPicklists();
+
+// Inject hidden editing-id field used by score form
+const scoreEditingId = document.createElement("input");
+scoreEditingId.type = "hidden"; scoreEditingId.id = "s-editing-id";
+document.getElementById("view-score").appendChild(scoreEditingId);
+
+// Show setup banner if API key isn't configured
+const API_KEY = "AIzaSyAI6fXhdRLxkGiSwU4lCnheCJab0Ppmm_o";
+if (API_KEY === "YOUR_" + "GOOGLE_MAPS_API_KEY") {
+  document.getElementById("setup-banner").style.display = "block";
+}
+
+// Inject Google Maps
+(function loadMaps() {
+  const s = document.createElement("script");
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${API_KEY}&callback=initMap&libraries=geocoding`;
+  s.async = true; s.defer = true;
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
